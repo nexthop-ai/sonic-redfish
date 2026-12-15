@@ -150,7 +150,7 @@ and runs at pytest collection time, so a bad case fails fast.
 | `name`            | string | Unique within the file.                                                        |
 | `description`     | string | Shown in the pytest summary as the cyan suffix on the test ID.                 |
 | `method`          | string | `GET` / `POST` / `PATCH` / `PUT` / `DELETE`.                                   |
-| `endpoint`        | string | Path; supports `{{STATE.X}}` and `{{SEED.DEVICE_METADATA.X}}` templating.      |
+| `endpoint`        | string | Path; supports `{{STATE.X}}` and `{{SEED.<constant>.<key>}}` templating.       |
 | `expected_status` | int    | HTTP status to assert on the response.                                         |
 
 **Optional - request shaping**
@@ -188,6 +188,7 @@ bridge drains the write asynchronously.
 |-----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [cases/service_root.json](redfish-api/cases/service_root.json)  | `/redfish/v1/`, `Product=SONiCBMC-<base MAC>` (base MAC from CONFIG_DB), auth enforcement                                                                       |
 | [cases/chassis.json](redfish-api/cases/chassis.json)            | inventory fields surfaced from CONFIG_DB `DEVICE_METADATA`                                                                                                     |
+| [cases/firmware_inventory.json](redfish-api/cases/firmware_inventory.json) | `UpdateService/FirmwareInventory`: `switch` and `bmc` members, `Version` from STATE_DB `BMC_FW_INVENTORY\|SONIC_OS` and from the BMC's `sonic_version.yml` |
 | [cases/oem_manager.json](redfish-api/cases/oem_manager.json)    | OEM RackManager: action discovery, `SubmitAlert` / `SubmitTelemetry` end-to-end into STATE_DB, negative paths (400/401/405) with Redfish error-body assertions |
 | [cases/host_state_event_flow.json](redfish-api/cases/host_state_event_flow.json) | Switch-Host power events driven through `HOST_STATE\|switch-host`, and the unknown state (no `PowerState`, `UnavailableOffline`) before bmcctld publishes it |
 | [cases/leak_event_flow.json](redfish-api/cases/leak_event_flow.json) | Leak events driven through `LIQUID_COOLING_INFO`, a faulted sensor (`Unavailable`, `UnavailableOffline` / `Warning`, `ResourceStatusChanged*` events matching the health it recovers to), a sensor faulted while it reports a critical leak (`Critical`, `UnavailableOffline` / `Critical`), and a sensor published after the bridge started (first state announced once, nothing for an OK sensor) |
@@ -213,6 +214,8 @@ Python next to the runner:
 |-----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
 | [framework/test_mtls_sessions.py](redfish-api/framework/test_mtls_sessions.py)    | An mTLS session is listed while its connection is open and leaves the session collection when it closes: client close, server close and HTTP/2   |
 | [framework/test_system_serial.py](redfish-api/framework/test_system_serial.py)    | `Systems/system` `SerialNumber` is the Switch-Host serial from STATE_DB `CHASSIS_INFO\|chassis 1`, ahead of `DEVICE_METADATA`; it follows a later write, ignores `N/A`, and is picked up when the row appears after the bridge started |
+| [framework/test_firmware_inventory_unavailable.py](redfish-api/framework/test_firmware_inventory_unavailable.py) | With both version sources removed and the bridge restarted, `switch` and `bmc` stay in the collection and report `Version` `"N/A"` |
+| [framework/test_firmware_inventory_follows_updates.py](redfish-api/framework/test_firmware_inventory_follows_updates.py) | `switch` and `bios` report a `BMC_FW_INVENTORY` row that is written or changed after the bridge started, with no further restart |
 
 > **Note:** Skipped modules use `"skip": true` or similar logic in the
 > framework if needed.
@@ -226,7 +229,8 @@ The framework is JSON-driven; no Python is needed for the common cases
 2. If the test needs new seed data, add it to
    [redfish-api/data/redis_seed.py](redfish-api/data/redis_seed.py)
    as a module-level constant and reference it with
-   `{{SEED.DEVICE_METADATA.<key>}}`.
+   `{{SEED.<constant>.<key>}}` (nested keys work, for example
+   `{{SEED.FIRMWARE.SONIC_OS.version}}`).
 3. Create a new JSON file under `redfish-api/cases/` (or append to an
    existing one). The runner discovers `*.json` automatically - no
    registration step, no Makefile edit.
