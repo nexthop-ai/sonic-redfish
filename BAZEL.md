@@ -14,7 +14,7 @@
   paired debug symbols TAR, and Debian runtime package metadata.
 - `//tests/unit-tests:all`: native C++ GoogleTest unit test suite
   (`field_mapping_test`, `host_state_mapping_test`, `inventory_model_test`,
-  `leak_sensor_sync_test`).
+  `leak_sensor_sync_test`, `switch_host_serial_test`).
 
 Legacy Make / Debian packaging (`Makefile`, `sonic-dbus-bridge/debian/*`,
 `patches/*`) is preserved unchanged. `MODULE.bazel.lock` is generated at build
